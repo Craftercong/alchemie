@@ -109,4 +109,4 @@ Jeder, der den Link öffnet, erstellt unter **Neues Konto** ein Konto mit Name u
 - **Gewertet** wird die gesamte jemals gebraute Essenz. Ein Eintrag kann nur steigen, nie sinken. Wer neu beginnt, behält seinen alten Rekord.
 - **Schummeln:** Wer sich gut auskennt, könnte über die Browser-Konsole eine falsche Punktzahl schicken. Unter Freunden reicht dieser Schutz normalerweise. Unsinnige Einträge kannst du in der Firebase-Konsole unter Firestore Database → `leaderboard` löschen.
 - **Kosten:** Die Gratis-Stufe erlaubt 50’000 Lesezugriffe und 20’000 Schreibzugriffe pro Tag. Das reicht locker für eine Freundesgruppe. Ohne hinterlegte Kreditkarte kann nichts kosten; im schlimmsten Fall pausiert die Bestenliste bis zum nächsten Tag.
-- **Änderungen am Spiel:** Geänderte Datei auf GitHub erneut hochladen (gleicher Name → wird ersetzt). Nach ca. 1 Minute ist die neue Version online.
+- **Änderungen am Spiel:** Geänderte Datei auf GitHub erneut hochladen (gleicher Name → wird ersetzt). Zähle dabei in `index.html` die Versionsnummer `?v=…` bei allen Dateien eins hoch, sonst benutzen manche Browser noch die alten Dateien. Nach ca. 1 Minute ist die neue Version online.
