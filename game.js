@@ -408,18 +408,36 @@
   let lastSubmitted = -1;
   let lastFetch = 0;
   let lastCloudJson = "";
+  let forceCloud = false; // true nach Import/Zurücksetzen: dann darf ein kleinerer Stand den Cloud-Stand ersetzen
 
   function setLbStatus(t) { $("lbStatus").textContent = t; }
 
-  // Spielstand in die Cloud schreiben, aber nur wenn sich etwas geändert hat
+  // Spielstand in die Cloud schreiben, aber nur wenn sich etwas geändert hat.
+  // Ist in der Cloud schon ein weiterer Stand (anderer Tab oder anderes Gerät),
+  // wird dieser übernommen statt überschrieben.
   async function cloudSave() {
     if (!lbReady) return;
     save();
-    const json = JSON.stringify(state);
-    if (json === lastCloudJson) return;
     try {
+      if (!forceCloud) {
+        const cloud = await LB.loadSave();
+        if (cloud && (cloud.totalEarned || 0) > state.totalEarned) {
+          const name = state.name;
+          state = Object.assign(freshState(), cloud);
+          state.name = name;
+          upKey = "";
+          lastCloudJson = JSON.stringify(cloud);
+          save();
+          renderAll();
+          toast("Neuerer Spielstand von einem anderen Tab oder Gerät geladen.");
+          return;
+        }
+      }
+      const json = JSON.stringify(state);
+      if (json === lastCloudJson && !forceCloud) return;
       await LB.storeSave(json);
       lastCloudJson = json;
+      forceCloud = false;
     } catch (e) {
       console.warn("Cloud-Speichern fehlgeschlagen:", e);
     }
@@ -640,7 +658,8 @@
         state.name = name; // Name bleibt der des angemeldeten Kontos
         upKey = "";
         save();
-        cloudSave();
+        forceCloud = true;
+        cloudSave().then(() => pushScore(true));
         renderAll();
         toast("Spielstand geladen!");
       } catch (e) {
@@ -655,6 +674,7 @@
       state.name = name;
       upKey = "";
       save();
+      forceCloud = true;
       cloudSave();
       renderAll();
       toast("Neuer Anfang. Viel Glück, Alchemist!");
