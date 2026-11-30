@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alchemisten-Werkstatt</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚗️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>⚗️ Alchemisten-Werkstatt</h1>
+    <div class="player">Alchemist: <button id="playerName" class="link" title="Namen ändern"></button></div>
+  </header>
+
+  <main class="layout">
+    <!-- Linke Spalte: Kessel und Werte -->
+    <section class="brew">
+      <div class="essence"><span id="essence">0</span><small>Essenz</small></div>
+      <div class="eps"><span id="eps">0</span> pro Sekunde</div>
+
+      <div class="cauldron-wrap" id="cauldronWrap">
+        <button id="cauldron" class="cauldron" aria-label="Trank brauen">
+          <span class="pot">⚗️</span>
+        </button>
+      </div>
+      <div class="clickval">+<span id="clickValue">1</span> pro Klick</div>
+
+      <div class="card stats">
+        <div><span>Gesamt gebraut</span><b id="statTotal">0</b></div>
+        <div><span>Steine der Weisen</span><b id="statStones">0</b></div>
+        <div><span>Produktionsbonus</span><b id="statMult">×1</b></div>
+        <div><span>Klicks</span><b id="statClicks">0</b></div>
+      </div>
+
+      <div class="card prestige">
+        <h3>🔴 Transmutation</h3>
+        <p id="prestigeText" class="muted"></p>
+        <button id="prestigeBtn" class="btn gold" disabled>Transmutieren</button>
+      </div>
+    </section>
+
+    <!-- Rechte Spalte: Tabs -->
+    <section class="panel">
+      <nav class="tabs">
+        <button data-tab="werkstatt" class="active">Werkstatt</button>
+        <button data-tab="forschung">Forschung<span class="dot" id="upDot"></span></button>
+        <button data-tab="bestenliste">Bestenliste</button>
+        <button data-tab="erfolge">Erfolge</button>
+        <button data-tab="optionen" aria-label="Optionen">⚙️</button>
+      </nav>
+
+      <div id="tab-werkstatt" class="tab active">
+        <div class="buyamount">
+          <span class="muted">Kaufen:</span>
+          <button data-amt="1" class="active">×1</button>
+          <button data-amt="10">×10</button>
+          <button data-amt="100">×100</button>
+          <button data-amt="max">Max</button>
+        </div>
+        <div id="genList" class="genlist"></div>
+      </div>
+
+      <div id="tab-forschung" class="tab">
+        <div id="upList" class="uplist"></div>
+        <p id="upEmpty" class="muted">Noch keine Forschung verfügbar. Braue weiter und stelle Gehilfen ein!</p>
+      </div>
+
+      <div id="tab-bestenliste" class="tab">
+        <div class="lbhead">
+          <span id="lbStatus" class="muted"></span>
+          <button id="lbRefresh" class="btn small">↻ Aktualisieren</button>
+        </div>
+        <p class="muted small">Gewertet wird die gesamte jemals gebraute Essenz.</p>
+        <ol id="lbList" class="lblist"></ol>
+      </div>
+
+      <div id="tab-erfolge" class="tab">
+        <p class="muted">Jeder Erfolg gibt dauerhaft +2 % Produktion. <span id="achCount"></span></p>
+        <div id="achList" class="achgrid"></div>
+      </div>
+
+      <div id="tab-optionen" class="tab">
+        <div class="card">
+          <h3>Name</h3>
+          <button id="renameBtn" class="btn">Namen ändern</button>
+        </div>
+        <div class="card">
+          <h3>Spielstand sichern</h3>
+          <p class="muted small">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit Export/Import kannst du ihn auf ein anderes Gerät mitnehmen.</p>
+          <textarea id="saveText" rows="4" placeholder="Hier erscheint dein Export, oder füge einen Spielstand ein…"></textarea>
+          <div class="row">
+            <button id="exportBtn" class="btn">Exportieren</button>
+            <button id="importBtn" class="btn">Importieren</button>
+          </div>
+        </div>
+        <div class="card danger">
+          <h3>Neu beginnen</h3>
+          <p class="muted small">Löscht deinen gesamten Fortschritt in diesem Browser. Dein Eintrag in der Bestenliste bleibt bestehen.</p>
+          <button id="resetBtn" class="btn red">Alles zurücksetzen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="nameDialog">
+    <form method="dialog" id="nameForm">
+      <h2>Willkommen, Alchemist!</h2>
+      <p>Wie sollen dich die anderen in der Bestenliste sehen?</p>
+      <input id="nameInput" maxlength="20" required autocomplete="off" placeholder="Dein Name">
+      <button class="btn gold" type="submit">Los geht's</button>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="leaderboard.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
