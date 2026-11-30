@@ -27,12 +27,24 @@ service cloud.firestore {
     match /saves/{userId} {
       // Jeder sieht und speichert nur seinen eigenen Spielstand
       allow read: if isOwner(userId);
-      allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 200000
-        && request.resource.data.updatedAt == request.time;
+      allow create: if isOwner(userId) && isValidSave();
+      // Ein Stand darf nur durch einen gleich grossen oder grösseren ersetzt werden,
+      // ausser der Spieler setzt bewusst zurück oder importiert (reset == true).
+      // So kann ein alter, offener Tab keinen neueren Stand überschreiben.
+      allow update: if isOwner(userId) && isValidSave()
+        && (request.resource.data.reset == true
+            || !('total' in resource.data)
+            || request.resource.data.total >= resource.data.total);
       allow delete: if false;
+    }
+
+    function isValidSave() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['data', 'total', 'reset', 'updatedAt'])
+        && d.data is string && d.data.size() < 200000
+        && d.total is number && d.total >= 0
+        && d.reset is bool
+        && d.updatedAt == request.time;
     }
 
     function isOwner(userId) {

@@ -435,7 +435,7 @@
       }
       const json = JSON.stringify(state);
       if (json === lastCloudJson && !forceCloud) return;
-      await LB.storeSave(json);
+      await LB.storeSave(json, state.totalEarned, forceCloud);
       lastCloudJson = json;
       forceCloud = false;
     } catch (e) {

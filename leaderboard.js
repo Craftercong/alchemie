@@ -100,9 +100,14 @@
     try { return JSON.parse(snap.data().data); } catch (e) { return null; }
   }
 
-  async function storeSave(json) {
+  // total: gesamt gebraute Essenz. Die Datenbank erlaubt nur, einen Stand durch
+  // einen gleich grossen oder grösseren zu ersetzen – ausser bei reset = true
+  // (Zurücksetzen oder Importieren durch den Spieler).
+  async function storeSave(json, total, reset) {
     await db.collection("saves").doc(auth.currentUser.uid).set({
       data: json,
+      total: Math.floor(total),
+      reset: !!reset,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
   }
