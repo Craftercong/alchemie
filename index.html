@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <h1>⚗️ Alchemisten-Werkstatt</h1>
-    <div class="player">Alchemist: <button id="playerName" class="link" title="Namen ändern"></button></div>
+    <div class="player">Alchemist: <b id="playerName" class="gold-text"></b></div>
   </header>
 
   <main class="layout">
@@ -82,12 +82,13 @@
 
       <div id="tab-optionen" class="tab">
         <div class="card">
-          <h3>Name</h3>
-          <button id="renameBtn" class="btn">Namen ändern</button>
+          <h3>Konto</h3>
+          <p class="muted small">Angemeldet als <b id="accountName" class="gold-text"></b>. Dein Spielstand wird jede Minute online gespeichert. So kannst du auf jedem Gerät weiterspielen, wenn du dich mit deinem Namen und Passwort anmeldest.</p>
+          <button id="logoutBtn" class="btn">Abmelden</button>
         </div>
         <div class="card">
           <h3>Spielstand sichern</h3>
-          <p class="muted small">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit Export/Import kannst du ihn auf ein anderes Gerät mitnehmen.</p>
+          <p class="muted small">Zusätzliche Sicherung von Hand: Mit Export bekommst du deinen Spielstand als Text, mit Import lädst du ihn wieder.</p>
           <textarea id="saveText" rows="4" placeholder="Hier erscheint dein Export, oder füge einen Spielstand ein…"></textarea>
           <div class="row">
             <button id="exportBtn" class="btn">Exportieren</button>
@@ -96,7 +97,7 @@
         </div>
         <div class="card danger">
           <h3>Neu beginnen</h3>
-          <p class="muted small">Löscht deinen gesamten Fortschritt in diesem Browser. Dein Eintrag in der Bestenliste bleibt bestehen.</p>
+          <p class="muted small">Löscht deinen gesamten Fortschritt, auch den online gespeicherten. Dein Rekord in der Bestenliste bleibt bestehen.</p>
           <button id="resetBtn" class="btn red">Alles zurücksetzen</button>
         </div>
       </div>
@@ -105,12 +106,29 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <dialog id="nameDialog">
-    <form method="dialog" id="nameForm">
-      <h2>Willkommen, Alchemist!</h2>
-      <p>Wie sollen dich die anderen in der Bestenliste sehen?</p>
-      <input id="nameInput" maxlength="20" required autocomplete="off" placeholder="Dein Name">
-      <button class="btn gold" type="submit">Los geht's</button>
+  <dialog id="authDialog">
+    <form id="authForm" novalidate>
+      <h2>⚗️ Alchemisten-Werkstatt</h2>
+      <div class="authtabs">
+        <button type="button" data-mode="login" class="active">Anmelden</button>
+        <button type="button" data-mode="register">Neues Konto</button>
+      </div>
+      <label>Name
+        <input id="authName" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      </label>
+      <label>Passwort
+        <input id="authPass" type="password" autocomplete="current-password" required>
+      </label>
+      <label id="authPass2Wrap" hidden>Passwort wiederholen
+        <input id="authPass2" type="password" autocomplete="new-password">
+      </label>
+      <p id="authHint" class="muted small" hidden>
+        Name: 3–16 Zeichen, nur Buchstaben (ohne Umlaute), Zahlen, _ und -. Jeder Name existiert nur einmal und
+        <b>kann später nicht geändert werden</b>. Passwort: mindestens 6 Zeichen.
+        Es gibt keine Passwort-Wiederherstellung, merk es dir gut!
+      </p>
+      <p id="authError" class="error" role="alert"></p>
+      <button class="btn gold" type="submit" id="authSubmit">Anmelden</button>
     </form>
   </dialog>
 

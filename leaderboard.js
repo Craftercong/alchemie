@@ -1,10 +1,12 @@
 // =====================================================================
-// Bestenliste über Firebase (Firestore + anonyme Anmeldung)
+// Konto, Cloud-Spielstand und Bestenliste über Firebase
 // ---------------------------------------------------------------------
-// Jeder Spieler wird automatisch anonym angemeldet und bekommt eine
-// feste ID. Pro ID gibt es genau einen Eintrag in "leaderboard".
-// Die Firebase-Bibliotheken werden nur geladen, wenn config.js
-// ausgefüllt ist.
+// Anmeldung mit Name + Passwort. Firebase kennt nur E-Mail + Passwort,
+// darum wird aus dem Namen intern eine Adresse gebaut, z. B.
+//   "Merlin" -> "merlin@alchemie-werkstatt.web.app"
+// Es wird nie eine E-Mail verschickt. Weil Firebase jede Adresse nur
+// einmal erlaubt, kann es jeden Namen nur einmal geben (Gross-/Klein-
+// schreibung zählt dabei nicht: "Merlin" und "merlin" sind derselbe).
 // =====================================================================
 (function () {
   "use strict";
@@ -13,9 +15,11 @@
   const LIBS = ["app", "auth", "firestore"].map(
     (n) => "https://www.gstatic.com/firebasejs/" + VERSION + "/firebase-" + n + "-compat.js"
   );
+  const NAME_DOMAIN = "alchemie-werkstatt.web.app"; // muss zu firestore.rules passen
+  const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
 
+  let auth = null;
   let db = null;
-  let uid = null;
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -27,22 +31,85 @@
     });
   }
 
+  const emailFor = (name) => name.toLowerCase() + "@" + NAME_DOMAIN;
+
+  function userInfo(u) {
+    if (!u || !u.email) return null;
+    return { uid: u.uid, name: u.displayName || u.email.split("@")[0] };
+  }
+
+  // Fehlermeldungen von Firebase in verständliches Deutsch übersetzen
+  function friendly(e) {
+    const code = (e && e.code) || "";
+    if (code === "auth/email-already-in-use") return "Dieser Name ist schon vergeben.";
+    if (code === "auth/invalid-credential" || code === "auth/wrong-password" ||
+        code === "auth/user-not-found" || code === "auth/invalid-login-credentials") return "Name oder Passwort ist falsch.";
+    if (code === "auth/weak-password" || code === "auth/password-does-not-meet-requirements") return "Das Passwort muss mindestens 6 Zeichen haben.";
+    if (code === "auth/too-many-requests") return "Zu viele Versuche. Warte bitte einen Moment.";
+    if (code === "auth/network-request-failed") return "Keine Internetverbindung.";
+    if (code === "auth/operation-not-allowed") return "Die Anmeldung mit Passwort ist in Firebase noch nicht eingeschaltet.";
+    return "Das hat nicht geklappt (" + (code || e.message) + ").";
+  }
+
+  // Lädt Firebase und gibt den angemeldeten Spieler zurück (oder null)
   async function init() {
-    // Reihenfolge ist wichtig: zuerst "app", dann der Rest
-    for (const src of LIBS) await loadScript(src);
+    for (const src of LIBS) await loadScript(src); // Reihenfolge: zuerst "app"
     firebase.initializeApp(window.FIREBASE_CONFIG);
-    const auth = firebase.auth();
-    // Warten, bis eine frühere Anmeldung wiederhergestellt ist
+    auth = firebase.auth();
+    db = firebase.firestore();
     await new Promise((resolve) => {
       const off = auth.onAuthStateChanged(() => { off(); resolve(); });
     });
-    if (!auth.currentUser) await auth.signInAnonymously();
-    uid = auth.currentUser.uid;
-    db = firebase.firestore();
+    // Alte anonyme Anmeldungen aus der ersten Version zählen nicht mehr
+    if (auth.currentUser && !auth.currentUser.email) await auth.signOut();
+    return userInfo(auth.currentUser);
   }
 
+  function checkName(name) {
+    if (!NAME_RE.test(name)) {
+      throw new Error("Der Name muss 3–16 Zeichen lang sein und darf nur Buchstaben (ohne Umlaute), Zahlen, _ und - enthalten.");
+    }
+  }
+
+  async function register(name, password) {
+    checkName(name);
+    let cred;
+    try {
+      cred = await auth.createUserWithEmailAndPassword(emailFor(name), password);
+    } catch (e) { throw new Error(friendly(e)); }
+    await cred.user.updateProfile({ displayName: name });
+    return userInfo(auth.currentUser);
+  }
+
+  async function login(name, password) {
+    if (!NAME_RE.test(name)) throw new Error("Name oder Passwort ist falsch.");
+    try {
+      await auth.signInWithEmailAndPassword(emailFor(name), password);
+    } catch (e) { throw new Error(friendly(e)); }
+    return userInfo(auth.currentUser);
+  }
+
+  async function logout() {
+    await auth.signOut();
+  }
+
+  // ---------- Spielstand in der Cloud ----------
+  async function loadSave() {
+    const snap = await db.collection("saves").doc(auth.currentUser.uid).get();
+    if (!snap.exists) return null;
+    try { return JSON.parse(snap.data().data); } catch (e) { return null; }
+  }
+
+  async function storeSave(json) {
+    await db.collection("saves").doc(auth.currentUser.uid).set({
+      data: json,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+
+  // ---------- Bestenliste ----------
   async function submit(name, score, stones) {
-    await db.collection("leaderboard").doc(uid).set({
+    await db.collection("leaderboard").doc(auth.currentUser.uid).set({
       name: name,
       score: score,
       stones: stones,
@@ -57,9 +124,9 @@
 
   window.Leaderboard = {
     isConfigured: () => !!window.FIREBASE_CONFIG,
-    init: init,
-    submit: submit,
-    top: top,
-    myId: () => uid,
+    init, register, login, logout,
+    loadSave, storeSave,
+    submit, top,
+    myId: () => (auth && auth.currentUser ? auth.currentUser.uid : null),
   };
 })();

@@ -113,17 +113,19 @@
   }
 
   let state = freshState();
+  let saveKey = null; // erst nach dem Anmelden bekannt (pro Konto ein eigener Speicherplatz)
 
   function save() {
+    if (!saveKey) return;
     state.lastSeen = Date.now();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* z. B. privater Modus */ }
+    try { localStorage.setItem(saveKey, JSON.stringify(state)); } catch (e) { /* z. B. privater Modus */ }
   }
 
-  function load() {
+  function readLocal(key) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) state = Object.assign(freshState(), JSON.parse(raw));
-    } catch (e) { /* kaputter Spielstand -> neu beginnen */ }
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------
@@ -405,26 +407,22 @@
   let lbReady = false;
   let lastSubmitted = -1;
   let lastFetch = 0;
+  let lastCloudJson = "";
 
   function setLbStatus(t) { $("lbStatus").textContent = t; }
 
-  async function startLeaderboard() {
-    if (!LB || !LB.isConfigured()) {
-      setLbStatus("Die Bestenliste ist noch nicht eingerichtet (siehe ANLEITUNG.md).");
-      $("lbRefresh").style.display = "none";
-      return;
-    }
-    setLbStatus("Verbinde…");
+  // Spielstand in die Cloud schreiben, aber nur wenn sich etwas geändert hat
+  async function cloudSave() {
+    if (!lbReady) return;
+    save();
+    const json = JSON.stringify(state);
+    if (json === lastCloudJson) return;
     try {
-      await LB.init();
-      lbReady = true;
-      await pushScore(true);
-      await refreshLeaderboard();
+      await LB.storeSave(json);
+      lastCloudJson = json;
     } catch (e) {
-      console.error(e);
-      setLbStatus("Keine Verbindung zur Bestenliste.");
+      console.warn("Cloud-Speichern fehlgeschlagen:", e);
     }
-    setInterval(async () => { await pushScore(false); await refreshLeaderboard(); }, 60000);
   }
 
   async function pushScore(force) {
@@ -477,6 +475,7 @@
     $("statMult").textContent = "×" + globalMult().toFixed(2).replace(".", ",");
     $("statClicks").textContent = state.clicks.toLocaleString("de-CH");
     $("playerName").textContent = state.name || "–";
+    $("accountName").textContent = state.name || "–";
     document.title = fmt(state.essence) + " Essenz – Alchemisten-Werkstatt";
   }
 
@@ -508,30 +507,102 @@
     renderTop();
   }
 
-  function askName(first) {
-    const dlg = $("nameDialog");
-    const input = $("nameInput");
-    input.value = state.name || "";
-    dlg.querySelector("h2").textContent = first ? "Willkommen, Alchemist!" : "Namen ändern";
-    dlg.showModal();
+  // ---------------------------------------------------------------
+  // Anmelden / Registrieren
+  // ---------------------------------------------------------------
+  let authMode = "login";
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const reg = mode === "register";
+    document.querySelectorAll(".authtabs button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    $("authPass2Wrap").hidden = !reg;
+    $("authPass2").required = reg;
+    $("authPass").autocomplete = reg ? "new-password" : "current-password";
+    $("authHint").hidden = !reg;
+    $("authSubmit").textContent = reg ? "Konto erstellen" : "Anmelden";
+    $("authError").textContent = "";
+  }
+
+  function showAuth(message) {
+    setAuthMode("login");
+    $("authError").textContent = message || "";
+    $("authDialog").showModal();
+    $("authName").focus();
+  }
+
+  async function onAuthSubmit(ev) {
+    ev.preventDefault();
+    const name = $("authName").value.trim();
+    const pass = $("authPass").value;
+    const err = $("authError");
+    err.textContent = "";
+    if (authMode === "register" && pass !== $("authPass2").value) {
+      err.textContent = "Die beiden Passwörter sind nicht gleich.";
+      return;
+    }
+    const btn = $("authSubmit");
+    btn.disabled = true;
+    try {
+      const user = authMode === "register" ? await LB.register(name, pass) : await LB.login(name, pass);
+      $("authDialog").close();
+      $("authPass").value = "";
+      $("authPass2").value = "";
+      await startSession(user);
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Nach dem Anmelden: passenden Spielstand laden und Spiel starten
+  async function startSession(user) {
+    saveKey = SAVE_KEY + "-" + user.uid;
+    let cloud = null;
+    try { cloud = await LB.loadSave(); } catch (e) { console.warn("Cloud-Spielstand nicht lesbar:", e); }
+    const local = readLocal(saveKey);
+    let chosen = null;
+    if (cloud && local) chosen = (local.lastSeen || 0) > (cloud.lastSeen || 0) ? local : cloud;
+    else chosen = cloud || local;
+    if (!chosen) {
+      // Erstes Mal mit diesem Konto: Fortschritt aus der alten Version übernehmen
+      chosen = readLocal(SAVE_KEY);
+      if (chosen) {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* egal */ }
+        toast("Dein bisheriger Fortschritt aus diesem Browser wurde in dein Konto übernommen.");
+      }
+    }
+    state = Object.assign(freshState(), chosen || {});
+    state.name = user.name; // der Name gehört zum Konto und ist fest
+    upKey = "";
+    lastCloudJson = cloud ? JSON.stringify(cloud) : "";
+    offlineProgress();
+    lastTick = Date.now();
+    renderAll();
+    toast("Willkommen, " + user.name + "!");
+    startLoop();
+    lbReady = true;
+    await cloudSave();
+    await pushScore(true);
+    await refreshLeaderboard();
+  }
+
+  async function logout() {
+    await cloudSave();
+    await pushScore(false);
+    await LB.logout();
+    location.reload();
   }
 
   function bindEvents() {
     $("cauldron").addEventListener("click", onCauldronClick);
     $("prestigeBtn").addEventListener("click", transmute);
-    $("playerName").addEventListener("click", () => askName(false));
-    $("renameBtn").addEventListener("click", () => askName(false));
 
-    $("nameForm").addEventListener("submit", () => {
-      const v = $("nameInput").value.trim().slice(0, 20);
-      if (v) {
-        state.name = v;
-        save();
-        renderTop();
-        pushScore(true).then(refreshLeaderboard);
-      }
-    });
-    $("nameDialog").addEventListener("cancel", (e) => { if (!state.name) e.preventDefault(); });
+    $("authForm").addEventListener("submit", onAuthSubmit);
+    $("authDialog").addEventListener("cancel", (e) => e.preventDefault()); // ohne Anmeldung kein Spiel
+    document.querySelectorAll(".authtabs button").forEach((b) => b.addEventListener("click", () => setAuthMode(b.dataset.mode)));
+    $("logoutBtn").addEventListener("click", logout);
 
     document.querySelectorAll(".tabs button").forEach((b) => {
       b.addEventListener("click", () => {
@@ -564,9 +635,12 @@
       try {
         const data = JSON.parse(decodeURIComponent(escape(atob($("saveText").value.trim()))));
         if (typeof data !== "object" || data === null || typeof data.essence !== "number") throw new Error("ungültig");
+        const name = state.name;
         state = Object.assign(freshState(), data);
+        state.name = name; // Name bleibt der des angemeldeten Kontos
         upKey = "";
         save();
+        cloudSave();
         renderAll();
         toast("Spielstand geladen!");
       } catch (e) {
@@ -581,12 +655,15 @@
       state.name = name;
       upKey = "";
       save();
+      cloudSave();
       renderAll();
       toast("Neuer Anfang. Viel Glück, Alchemist!");
     });
 
     window.addEventListener("beforeunload", save);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { save(); cloudSave(); pushScore(false); }
+    });
   }
 
   // ---------------------------------------------------------------
@@ -623,13 +700,56 @@
   // ---------------------------------------------------------------
   // Start
   // ---------------------------------------------------------------
-  load();
-  buildGenerators();
-  buildAchievements();
-  bindEvents();
-  offlineProgress();
-  renderAll();
-  setInterval(tick, 100);
-  if (!state.name) askName(true);
-  startLeaderboard();
+  let loopStarted = false;
+
+  function startLoop() {
+    if (loopStarted) return;
+    loopStarted = true;
+    setInterval(tick, 100);
+    // Jede Minute: Spielstand in die Cloud, Punkte melden, Bestenliste holen
+    setInterval(async () => {
+      await cloudSave();
+      await pushScore(false);
+      await refreshLeaderboard();
+    }, 60000);
+  }
+
+  async function boot() {
+    buildGenerators();
+    buildAchievements();
+    bindEvents();
+    renderAll();
+
+    if (!LB || !LB.isConfigured()) {
+      // Ohne Firebase: einfach lokal spielen, ohne Konto und Bestenliste
+      saveKey = SAVE_KEY;
+      state = Object.assign(freshState(), readLocal(SAVE_KEY) || {});
+      state.name = state.name || "Alchemist";
+      $("logoutBtn").hidden = true;
+      $("lbRefresh").style.display = "none";
+      setLbStatus("Die Bestenliste ist noch nicht eingerichtet (siehe ANLEITUNG.md).");
+      offlineProgress();
+      renderAll();
+      startLoop();
+      return;
+    }
+
+    setLbStatus("Verbinde…");
+    let user = null;
+    try {
+      user = await LB.init();
+    } catch (e) {
+      console.error(e);
+      setLbStatus("Keine Verbindung.");
+      showAuth("Keine Verbindung zum Server. Prüfe dein Internet und lade die Seite neu.");
+      return;
+    }
+    if (user) await startSession(user);
+    else {
+      setLbStatus("Melde dich an, um die Bestenliste zu sehen.");
+      showAuth();
+    }
+  }
+
+  boot();
 })();

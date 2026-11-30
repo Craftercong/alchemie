@@ -33,12 +33,13 @@ Doppelklick auf `index.html`. Das Spiel läuft sofort, nur die Bestenliste zeigt
 3. Google Analytics brauchst du nicht, das kannst du **ausschalten**.
 4. Warten, bis das Projekt fertig ist → **Weiter**.
 
-## 2. Anonyme Anmeldung einschalten
+## 2. Anmeldung mit Name und Passwort einschalten
 
-Damit jeder Spieler nur seinen eigenen Eintrag ändern kann, bekommt jeder automatisch eine unsichtbare, anonyme Kennung.
+Jeder Spieler hat ein Konto mit Name und Passwort. Intern wird daraus eine Adresse wie `merlin@alchemie-werkstatt.web.app` gebaut (es wird nie eine E-Mail verschickt). So gibt es jeden Namen nur einmal, und der Name kann nicht geändert werden.
 
-1. Links im Menü: **Build → Authentication** → **Jetzt starten** (Get started).
-2. Reiter **Anmeldemethode** (Sign-in method) → **Anonym** (Anonymous) → **Aktivieren** → **Speichern**.
+1. Links im Menü: **Authentication** → **Jetzt starten** (Get started).
+2. Reiter **Anmeldemethode** (Sign-in method) → **E-Mail-Adresse/Passwort** → **Aktivieren** → **Speichern**.
+3. Falls du ein eigenes Projekt mit anderem Namen hast: Ersetze `alchemie-werkstatt.web.app` in `leaderboard.js` (`NAME_DOMAIN`) und in `firestore.rules` durch denselben anderen Text.
 
 ## 3. Datenbank anlegen
 
@@ -97,13 +98,14 @@ Damit jeder Spieler nur seinen eigenen Eintrag ändern kann, bekommt jeder autom
 
 ## 7. Link an Freunde schicken 🎉
 
-Jeder, der den Link öffnet, gibt einen Namen ein und erscheint automatisch in der Bestenliste. Die Liste aktualisiert sich jede Minute oder mit dem Knopf **↻ Aktualisieren**.
+Jeder, der den Link öffnet, erstellt unter **Neues Konto** ein Konto mit Name und Passwort und erscheint automatisch in der Bestenliste. Die Liste aktualisiert sich jede Minute oder mit dem Knopf **↻ Aktualisieren**.
 
 ---
 
 ## Gut zu wissen
 
-- **Spielstand:** Wird im Browser des jeweiligen Geräts gespeichert. Für einen Gerätewechsel gibt es unter ⚙️ Export/Import.
+- **Spielstand:** Wird jede Minute (und beim Schliessen der Seite) online im Konto gespeichert. Man kann auf jedem Gerät weiterspielen.
+- **Passwort vergessen:** Es gibt keine Wiederherstellung, weil keine echte E-Mail hinterlegt ist. Du kannst das Konto in der Firebase-Konsole unter Authentication → Nutzer löschen; dann kann der Name neu registriert werden.
 - **Gewertet** wird die gesamte jemals gebraute Essenz. Ein Eintrag kann nur steigen, nie sinken. Wer neu beginnt, behält seinen alten Rekord.
 - **Schummeln:** Wer sich gut auskennt, könnte über die Browser-Konsole eine falsche Punktzahl schicken. Unter Freunden reicht dieser Schutz normalerweise. Unsinnige Einträge kannst du in der Firebase-Konsole unter Firestore Database → `leaderboard` löschen.
 - **Kosten:** Die Gratis-Stufe erlaubt 50’000 Lesezugriffe und 20’000 Schreibzugriffe pro Tag. Das reicht locker für eine Freundesgruppe. Ohne hinterlegte Kreditkarte kann nichts kosten; im schlimmsten Fall pausiert die Bestenliste bis zum nächsten Tag.
