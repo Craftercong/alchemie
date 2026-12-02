@@ -366,19 +366,36 @@
   // ---------------------------------------------------------------
   // Transmutation (Prestige)
   // ---------------------------------------------------------------
+  // Ab wie viel Essenz in diesem Durchlauf gibt es n Steine? (Umkehrung von stonesOnReset)
+  const essenceForStones = (n) => n * n * PRESTIGE_MIN;
+
   function renderPrestige() {
     const gain = stonesOnReset();
     const btn = $("prestigeBtn");
-    if (state.runEarned < PRESTIGE_MIN) {
+
+    // Leiste: Fortschritt bis zum nächsten Stein (gezählt wird die Essenz seit der letzten Transmutation)
+    const need = essenceForStones(gain + 1);
+    const have = state.runEarned;
+    const pct = Math.min(100, (have / need) * 100);
+    $("stoneNextLabel").textContent = gain === 0
+      ? "Nächster Stein der Weisen"
+      : "Nächster Stein: +" + (gain + 1) + " statt +" + gain;
+    $("stonePct").textContent = Math.floor(pct) + " %";
+    $("stoneFill").style.width = pct + "%";
+    $("stoneFill").parentElement.setAttribute("aria-valuenow", Math.floor(pct));
+    $("stoneHave").textContent = fmt(have);
+    $("stoneNeed").textContent = fmt(need);
+
+    if (gain < 1) {
       $("prestigeText").textContent =
-        "Braue in diesem Durchlauf " + fmt(PRESTIGE_MIN) + " Essenz, um deine Werkstatt in Steine der Weisen zu verwandeln. " +
-        "Es fehlen noch " + fmt(PRESTIGE_MIN - state.runEarned) + " Essenz";
+        "Die Leiste zählt die Essenz seit deiner letzten Transmutation. Ist sie voll, kannst du deine Werkstatt in einen Stein der Weisen verwandeln.";
       btn.disabled = true;
       btn.textContent = "Transmutieren";
     } else {
       $("prestigeText").textContent =
-        "Setzt Essenz, Gehilfen und Forschung zurück. Du erhältst " + gain + " Stein(e) der Weisen, jeder gibt dauerhaft +10 % Produktion. Erfolge bleiben.";
-      btn.disabled = gain < 1;
+        "Jetzt transmutieren bringt " + gain + " Stein(e), jeder gibt dauerhaft +10 % Produktion. " +
+        "Essenz, Gehilfen und Forschung werden zurückgesetzt, Steine und Erfolge bleiben. Wer weiterbraut, bekommt mehr Steine auf einmal.";
+      btn.disabled = false;
       btn.textContent = "Transmutieren (+" + gain + " 🔴)";
     }
   }
@@ -702,7 +719,8 @@
     renderTop();
     renderGenerators();
     renderUpgrades();
-    if (ticks % 5 === 0) { renderPrestige(); renderAchievements(); }
+    renderPrestige();
+    if (ticks % 5 === 0) renderAchievements();
     if (ticks % 100 === 0) save(); // alle 10 Sekunden
   }
 

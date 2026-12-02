@@ -95,6 +95,17 @@ button:disabled { cursor: not-allowed; }
 .stats span { color: var(--muted); }
 .stats b { font-variant-numeric: tabular-nums; }
 .prestige p { margin: 0 0 10px; font-size: 13px; }
+.stone-progress { margin-bottom: 10px; }
+.stone-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.stone-label span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.bar .fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, #b3261e, #e36a6a);
+  transition: width .3s ease;
+}
+.stone-numbers { font-size: 13px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stone-numbers b { color: var(--text); }
 .danger { border-color: #5a2b3a; }
 
 .btn {

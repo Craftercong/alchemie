@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Alchemisten-Werkstatt</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚗️</text></svg>">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="top">
@@ -35,6 +35,16 @@
 
       <div class="card prestige">
         <h3>🔴 Transmutation</h3>
+        <div class="stone-progress">
+          <div class="stone-label">
+            <span id="stoneNextLabel">Nächster Stein der Weisen</span>
+            <span id="stonePct">0 %</span>
+          </div>
+          <div class="bar" role="progressbar" aria-labelledby="stoneNextLabel" aria-valuemin="0" aria-valuemax="100">
+            <div class="fill" id="stoneFill"></div>
+          </div>
+          <div class="stone-numbers"><b id="stoneHave">0</b> / <span id="stoneNeed">1,00 Mio.</span> Essenz</div>
+        </div>
         <p id="prestigeText" class="muted"></p>
         <button id="prestigeBtn" class="btn gold" disabled>Transmutieren</button>
       </div>
@@ -133,8 +143,8 @@
   </dialog>
 
   <!-- ?v=2: bei jeder neuen Version hochzählen, damit Browser nicht alte Dateien verwenden -->
-  <script src="config.js?v=4"></script>
-  <script src="leaderboard.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="config.js?v=5"></script>
+  <script src="leaderboard.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>
