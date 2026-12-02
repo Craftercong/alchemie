@@ -186,6 +186,9 @@
     { id: "combo50",  name: "Im Takt",                desc: "Erreiche eine Combo von 50.",                   test: () => state.bestCombo >= 50 },
     { id: "combo100", name: "Wirbelwind",             desc: "Erreiche eine Combo von 100.",                  test: () => state.bestCombo >= 100 },
     { id: "combo200", name: "Tornado",                desc: "Erreiche eine Combo von 200.",                  test: () => state.bestCombo >= 200 },
+    { id: "combo500", name: "Unaufhaltsam",           desc: "Erreiche eine Combo von 500.",                  test: () => state.bestCombo >= 500 },
+    { id: "combo1500", name: "Klick-Legende",         desc: "Erreiche eine Combo von 1’500.",                test: () => state.bestCombo >= 1500 },
+    { id: "combo3000", name: "Ewige Bewegung",        desc: "Erreiche eine Combo von 3’000.",                test: () => state.bestCombo >= 3000 },
     { id: "flink",   name: "Flinke Finger",           desc: "Klicke 20 Mal innerhalb von 2 Sekunden.",       hidden: true, test: () => !!state.flags.fast },
     { id: "sammler", name: "Vorratskammer",           desc: "Habe von jeder Zutat 100 Stück.",               hidden: true, test: () => INGREDIENTS.every((i) => (state.ing[i.id] || 0) >= 100) },
     { id: "reisend", name: "Zeitreisender",           desc: "Komm nach mehr als 8 Stunden Pause zurück.",    hidden: true, test: () => !!state.flags.traveler },
@@ -291,7 +294,21 @@
   let lastClickAt = 0;
 
   const comboCap = () => (hasPerk("ruehrmeister") ? 200 : 100);
-  const comboMult = () => 1 + Math.min(combo, comboCap()) / 100;
+  // Grosse Combo-Stufen für Ausdauernde
+  const COMBO_TIERS = [{ at: 500, mult: 3 }, { at: 1500, mult: 4 }, { at: 3000, mult: 5 }];
+
+  function comboMult() {
+    let m = 1 + Math.min(combo, comboCap()) / 100;
+    COMBO_TIERS.forEach((t) => { if (combo >= t.at && t.mult > m) m = t.mult; });
+    return m;
+  }
+
+  // Nächstes Ziel: erst das Ende des stetigen Anstiegs, danach die grossen Stufen
+  function nextComboGoal() {
+    const cur = comboMult();
+    if (combo < comboCap()) return { at: comboCap(), mult: 1 + comboCap() / 100 };
+    return COMBO_TIERS.find((t) => combo < t.at && t.mult > cur) || null;
+  }
   const isActive = () => Date.now() - lastClickAt < ACTIVE_WINDOW;
   // Antreiber-Forschung: Bonus auf alle Gehilfen, solange man klickt
   const activeBonus = () => (isActive() ? boughtEffects("active").reduce((s, e) => s + e.add, 0) : 0);
@@ -1150,6 +1167,11 @@
     combo = now - lastClickAt < COMBO_WINDOW ? combo + 1 : 1;
     lastClickAt = now;
     if (combo > state.bestCombo) state.bestCombo = combo;
+    const tier = COMBO_TIERS.find((t) => t.at === combo);
+    if (tier && tier.mult > 1 + comboCap() / 100) {
+      Sound.chime();
+      toast("🔥 Combo " + combo.toLocaleString("de-CH") + "! Klicks jetzt ×" + tier.mult);
+    }
     const v = clickValue();
     earn(v);
     state.clicks += 1;
@@ -1177,11 +1199,14 @@
     const bonus = activeBonus();
     if (combo < 2 && !(active && bonus > 0)) { box.hidden = true; return; }
     box.hidden = false;
-    const capped = Math.min(combo, comboCap());
+    const goal = nextComboGoal();
+    const mult = comboMult();
+    const multTxt = Number.isInteger(mult) ? String(mult) : mult.toFixed(2).replace(".", ",");
     $("comboText").textContent = combo >= 2
-      ? "🔥 Combo " + combo + " · Klicks ×" + comboMult().toFixed(2).replace(".", ",")
+      ? "🔥 Combo " + combo.toLocaleString("de-CH") + " · Klicks ×" + multTxt +
+        (goal ? " · ×" + goal.mult + " bei " + goal.at.toLocaleString("de-CH") : " · Maximum!")
       : "🔥 Weiterklicken für eine Combo!";
-    $("comboFill").style.width = (capped / comboCap()) * 100 + "%";
+    $("comboFill").style.width = (goal ? Math.min(100, (combo / goal.at) * 100) : 100) + "%";
     $("comboActive").textContent = active && bonus > 0 ? "📣 Gehilfen +" + Math.round(bonus * 100) + " % solange du klickst" : "";
   }
 
