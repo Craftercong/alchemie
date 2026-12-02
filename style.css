@@ -56,6 +56,11 @@ button:disabled { cursor: not-allowed; }
 .essence small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
 .eps { color: var(--muted); font-variant-numeric: tabular-nums; }
 .clickval { color: var(--muted); font-size: 13px; }
+.combo { width: 220px; text-align: center; font-size: 13px; font-weight: 600; color: #ff9b52; font-variant-numeric: tabular-nums; }
+.combo[hidden] { display: none; }
+.combo-bar { height: 8px; margin: 4px 0; }
+.combo-bar .fill { background: linear-gradient(90deg, #ff9b52, #ffd34e); transition: width .1s linear; }
+.combo-active { font-size: 12px; font-weight: 500; color: var(--green); min-height: 1em; }
 
 .cauldron-wrap { position: relative; margin: 10px 0; }
 .cauldron {

@@ -81,6 +81,20 @@
       unlocked: () => state.runEarned >= 1e6, effect: { type: "clickPct", pct: 0.02 } },
     { id: "reso3", name: "Funke der Schöpfung", icon: "✨", cost: 5e9, desc: "Jeder Klick bringt zusätzlich 3 % deiner Essenz pro Sekunde.",
       unlocked: () => state.runEarned >= 1e9, effect: { type: "clickPct", pct: 0.03 } },
+    { id: "reso4", name: "Alkahest-Rührer", icon: "🌀", cost: 5e12, desc: "Jeder Klick bringt zusätzlich 5 % deiner Essenz pro Sekunde.",
+      unlocked: () => state.runEarned >= 1e12, effect: { type: "clickPct", pct: 0.05 } },
+    { id: "reso5", name: "Hand der Quintessenz", icon: "🖐️", cost: 5e15, desc: "Jeder Klick bringt zusätzlich 7 % deiner Essenz pro Sekunde.",
+      unlocked: () => state.runEarned >= 1e15, effect: { type: "clickPct", pct: 0.07 } },
+    { id: "stab4", name: "Rührstab des Drachen", icon: "🐉", cost: 1e10, desc: "Klicks bringen doppelt so viel.",
+      unlocked: () => state.clicks >= 1000, effect: { type: "click", mult: 2 } },
+    { id: "stab5", name: "Rührstab der Sterne", icon: "🌟", cost: 1e13, desc: "Klicks bringen doppelt so viel.",
+      unlocked: () => state.clicks >= 3000, effect: { type: "click", mult: 2 } },
+    { id: "trieb1", name: "Antreiber", icon: "📣", cost: 5e5, desc: "Solange du klickst (bis 5 Sek. nach dem letzten Klick), arbeiten alle Gehilfen +25 % schneller.",
+      unlocked: () => state.clicks >= 200, effect: { type: "active", add: 0.25 } },
+    { id: "trieb2", name: "Meisterrufe", icon: "🎺", cost: 5e9, desc: "Solange du klickst, arbeiten alle Gehilfen zusätzlich +50 % schneller.",
+      unlocked: () => state.clicks >= 2000, effect: { type: "active", add: 0.5 } },
+    { id: "trieb3", name: "Rhythmus der Alchemie", icon: "🥁", cost: 5e13, desc: "Solange du klickst, arbeiten alle Gehilfen zusätzlich +75 % schneller.",
+      unlocked: () => state.clicks >= 5000, effect: { type: "active", add: 0.75 } },
     { id: "buch1", name: "Vergilbtes Rezeptbuch", icon: "📜", cost: 1e5, desc: "Alle Produktion +25 %.",
       unlocked: () => state.runEarned >= 5e4, effect: { type: "global", mult: 1.25 } },
     { id: "buch2", name: "Grimoire der Alten", icon: "📕", cost: 1e8, desc: "Alle Produktion +50 %.",
@@ -117,6 +131,7 @@
     { id: "traum",    name: "Traumwandler",        icon: "💤", cost: 5, desc: "Offline arbeiten die Gehilfen mit voller statt halber Kraft." },
     { id: "phiolenzeit", name: "Goldene Stunde",   icon: "⏰", cost: 5, desc: "Effekte der goldenen Phiole halten doppelt so lang." },
     { id: "sparsam",  name: "Sparsame Meister",    icon: "🪙", cost: 6, desc: "Alle Gehilfen sind 10 % billiger." },
+    { id: "ruehrmeister", name: "Rührmeister",   icon: "🌪️", cost: 4, desc: "Deine Klick-Combo kann bis ×3 statt ×2 steigen." },
     { id: "wissen",   name: "Altes Wissen",        icon: "📚", cost: 8, desc: "Rezeptbücher (Bücher-Forschung) bleiben bei Transmutationen erhalten." },
   ];
   const PERK_BY_ID = Object.fromEntries(PERKS.map((p) => [p.id, p]));
@@ -168,6 +183,9 @@
     { id: "eule",    name: "Nachteule",               desc: "Spiele zwischen Mitternacht und 4 Uhr früh.",   hidden: true, test: () => new Date().getHours() < 4 },
     { id: "ungeduld", name: "Ungeduldig",             desc: "Transmutiere für genau einen Stein.",            hidden: true, test: () => !!state.flags.impatient },
     { id: "pleite",  name: "Alles investiert",        desc: "Gib im Steine-Shop deinen letzten Stein aus.",  hidden: true, test: () => !!state.flags.broke },
+    { id: "combo50",  name: "Im Takt",                desc: "Erreiche eine Combo von 50.",                   test: () => state.bestCombo >= 50 },
+    { id: "combo100", name: "Wirbelwind",             desc: "Erreiche eine Combo von 100.",                  test: () => state.bestCombo >= 100 },
+    { id: "combo200", name: "Tornado",                desc: "Erreiche eine Combo von 200.",                  test: () => state.bestCombo >= 200 },
     { id: "flink",   name: "Flinke Finger",           desc: "Klicke 20 Mal innerhalb von 2 Sekunden.",       hidden: true, test: () => !!state.flags.fast },
     { id: "sammler", name: "Vorratskammer",           desc: "Habe von jeder Zutat 100 Stück.",               hidden: true, test: () => INGREDIENTS.every((i) => (state.ing[i.id] || 0) >= 100) },
     { id: "reisend", name: "Zeitreisender",           desc: "Komm nach mehr als 8 Stunden Pause zurück.",    hidden: true, test: () => !!state.flags.traveler },
@@ -197,6 +215,7 @@
       potionsBrewed: 0,
       playTime: 0,         // Sekunden mit sichtbarer Seite
       bestEps: 0,
+      bestCombo: 0,
       history: [],         // [{ t, eps }]
       historyClock: 0,
       season: SEASON,
@@ -264,10 +283,23 @@
     return m;
   }
 
+  // ---------- Selbst klicken lohnt sich ----------
+  // Combo: Jeder Klick innerhalb von COMBO_WINDOW nach dem letzten gibt +1 %, bis zur Obergrenze.
+  const COMBO_WINDOW = 1500;   // ms ohne Klick, bis die Combo verfällt
+  const ACTIVE_WINDOW = 5000;  // ms nach dem letzten Klick zählt man als "aktiv"
+  let combo = 0;
+  let lastClickAt = 0;
+
+  const comboCap = () => (hasPerk("ruehrmeister") ? 200 : 100);
+  const comboMult = () => 1 + Math.min(combo, comboCap()) / 100;
+  const isActive = () => Date.now() - lastClickAt < ACTIVE_WINDOW;
+  // Antreiber-Forschung: Bonus auf alle Gehilfen, solange man klickt
+  const activeBonus = () => (isActive() ? boughtEffects("active").reduce((s, e) => s + e.add, 0) : 0);
+
   function globalMult(withBuffs) {
     let m = (1 + STONE_BONUS * state.stones) * (1 + ACH_BONUS * state.achievements.length) * elixirMult();
     boughtEffects("global").forEach((e) => { m *= e.mult; });
-    if (withBuffs !== false) m *= buffMult("prod");
+    if (withBuffs !== false) m *= buffMult("prod") * (1 + activeBonus());
     return m;
   }
 
@@ -286,7 +318,7 @@
     if (hasPerk("arme")) base *= 3;
     base *= buffMult("click");
     const pct = boughtEffects("clickPct").reduce((s, e) => s + e.pct, 0);
-    return base * globalMult() + totalEps() * pct;
+    return (base * globalMult() + totalEps() * pct) * comboMult();
   }
 
   function ingRates() {
@@ -897,6 +929,7 @@
       ["Essenz pro Sekunde", fmt(totalEps())],
       ["Rekord pro Sekunde", fmt(state.bestEps)],
       ["Klicks", state.clicks.toLocaleString("de-CH")],
+      ["Beste Combo", state.bestCombo],
       ["Transmutationen", state.transmutations],
       ["Steine verdient", state.stonesEarned],
       ["Elixiere", state.elixirs],
@@ -1112,10 +1145,14 @@
   const recentClicks = [];
 
   function onCauldronClick(ev) {
+    const now = Date.now();
+    // Combo: schnell weiterklicken lässt sie wachsen, eine Pause setzt sie zurück
+    combo = now - lastClickAt < COMBO_WINDOW ? combo + 1 : 1;
+    lastClickAt = now;
+    if (combo > state.bestCombo) state.bestCombo = combo;
     const v = clickValue();
     earn(v);
     state.clicks += 1;
-    const now = Date.now();
     recentClicks.push(now);
     while (recentClicks.length && now - recentClicks[0] > 2000) recentClicks.shift();
     if (recentClicks.length >= 20) state.flags.fast = true;
@@ -1130,6 +1167,22 @@
     wrap.appendChild(f);
     setTimeout(() => f.remove(), 1000);
     renderTop();
+    renderCombo();
+  }
+
+  function renderCombo() {
+    if (Date.now() - lastClickAt >= COMBO_WINDOW) combo = 0;
+    const box = $("combo");
+    const active = isActive();
+    const bonus = activeBonus();
+    if (combo < 2 && !(active && bonus > 0)) { box.hidden = true; return; }
+    box.hidden = false;
+    const capped = Math.min(combo, comboCap());
+    $("comboText").textContent = combo >= 2
+      ? "🔥 Combo " + combo + " · Klicks ×" + comboMult().toFixed(2).replace(".", ",")
+      : "🔥 Weiterklicken für eine Combo!";
+    $("comboFill").style.width = (capped / comboCap()) * 100 + "%";
+    $("comboActive").textContent = active && bonus > 0 ? "📣 Gehilfen +" + Math.round(bonus * 100) + " % solange du klickst" : "";
   }
 
   // ---------------------------------------------------------------
@@ -1341,6 +1394,7 @@
       }
     }
     if (eps > state.bestEps) state.bestEps = eps;
+    renderCombo();
     maybeSpawnPhial(dt);
 
     ticks++;
