@@ -5,13 +5,19 @@
   "use strict";
 
   const SAVE_KEY = "alchemie-save-v1";
+  // Saison: Wird die Zahl erhöht, starten alle Spieler beim nächsten Öffnen neu.
+  // Muss zu SEASON in leaderboard.js und zu firestore.rules passen.
+  const SEASON = 2;
   const GROWTH = 1.15;              // Jeder Kauf macht den nächsten 15 % teurer
   const PRESTIGE_MIN = 1e6;         // Ab so viel Essenz pro Durchlauf gibt es den ersten Stein
   const STONE_BONUS = 0.10;         // Jeder unverbrauchte Stein der Weisen: +10 % Produktion
   const ACH_BONUS = 0.02;           // Jeder Erfolg: +2 % Produktion
-  const ELIXIR_COST = 25;           // Steine pro Elixier des Lebens
-  const ELIXIR_PROD = 1.5;          // Jedes Elixier: Produktion ×1,5
-  const ELIXIR_STONES = 0.25;       // Jedes Elixier: +25 % Steine pro Transmutation
+  // Wachstum absichtlich gebremst, damit sich nichts ins Unendliche hochschaukelt:
+  // Steine wachsen mit der dritten Wurzel, Elixiere addieren statt multiplizieren
+  // und werden immer teurer (25, 100, 225, 400 … Steine).
+  const ELIXIR_COST = 25;           // Grundpreis; das n-te Elixier kostet 25 × n²
+  const ELIXIR_PROD = 0.5;          // Jedes Elixier: +50 % Produktion (addiert)
+  const ELIXIR_STONES = 0.25;       // Jedes Elixier: +25 % Steine pro Transmutation (addiert)
 
   // Goldene Phiole: pro Spielminute (Seite sichtbar) diese Chance, dass sie erscheint
   const PHIAL_CHANCE_PER_MIN = 0.02;
@@ -193,6 +199,7 @@
       bestEps: 0,
       history: [],         // [{ t, eps }]
       historyClock: 0,
+      season: SEASON,
       week: weekId(),
       weekEarned: 0,
       flags: {},
@@ -209,6 +216,8 @@
     ["upgrades", "achievements", "perks", "history"].forEach((k) => { if (!Array.isArray(st[k])) st[k] = []; });
     return st;
   }
+
+  const inSeason = (s) => !!s && s.season === SEASON;
 
   let state = freshState();
   let saveKey = null; // erst nach dem Anmelden bekannt
@@ -256,7 +265,7 @@
   }
 
   function globalMult(withBuffs) {
-    let m = (1 + STONE_BONUS * state.stones) * (1 + ACH_BONUS * state.achievements.length) * Math.pow(ELIXIR_PROD, state.elixirs);
+    let m = (1 + STONE_BONUS * state.stones) * (1 + ACH_BONUS * state.achievements.length) * elixirMult();
     boughtEffects("global").forEach((e) => { m *= e.mult; });
     if (withBuffs !== false) m *= buffMult("prod");
     return m;
@@ -303,9 +312,12 @@
   }
 
   const stoneMult = () => 1 + ELIXIR_STONES * state.elixirs;
-  const stonesOnReset = () => Math.floor(Math.sqrt(state.runEarned / PRESTIGE_MIN) * stoneMult());
+  const elixirMult = () => 1 + ELIXIR_PROD * state.elixirs;
+  const elixirCost = () => ELIXIR_COST * Math.pow(state.elixirs + 1, 2);
+  // 1 Stein bei 1 Mio., 2 bei 8 Mio., 10 bei 1 Mrd., 100 bei 1 Billiarde (dritte Wurzel)
+  const stonesOnReset = () => Math.floor(Math.cbrt(state.runEarned / PRESTIGE_MIN) * stoneMult());
   // Ab wie viel Essenz in diesem Durchlauf gibt es n Steine?
-  const essenceForStones = (n) => Math.pow(n / stoneMult(), 2) * PRESTIGE_MIN;
+  const essenceForStones = (n) => Math.pow(n / stoneMult(), 3) * PRESTIGE_MIN;
 
   const offlineMax = () => (hasPerk("naechte") ? 16 : 8) * 3600;
   const offlineRate = () => (hasPerk("traum") ? 1 : 0.5);
@@ -838,26 +850,29 @@
       r.b.disabled = own || state.stones < p.cost;
       r.cost.textContent = own ? "✔ Gekauft" : p.cost + " 🔴";
     });
-    const gain = Math.floor(state.stones / ELIXIR_COST);
+    const cost = elixirCost();
+    const pct = (n) => Math.round(n * 100) + " %";
     $("elixirText").textContent =
-      "Du hast " + state.elixirs + " Elixier(e): Produktion ×" + Math.pow(ELIXIR_PROD, state.elixirs).toFixed(2).replace(".", ",") +
-      " und +" + Math.round(ELIXIR_STONES * 100 * state.elixirs) + " % Steine pro Transmutation. " +
-      "Für ein neues Elixier verschmilzt du je " + ELIXIR_COST + " unverbrauchte Steine. Dabei wird auch der aktuelle Durchlauf zurückgesetzt; Fähigkeiten und Erfolge bleiben.";
+      "Du hast " + state.elixirs + " Elixier(e): +" + pct(ELIXIR_PROD * state.elixirs) + " Produktion und +" +
+      pct(ELIXIR_STONES * state.elixirs) + " Steine pro Transmutation. " +
+      "Jedes weitere Elixier bringt +" + pct(ELIXIR_PROD) + " Produktion und +" + pct(ELIXIR_STONES) + " Steine, " +
+      "kostet aber immer mehr (25, 100, 225, 400 … Steine). Der aktuelle Durchlauf wird dabei zurückgesetzt; Fähigkeiten und Erfolge bleiben. " +
+      "Tipp: Die verbrauchten Steine verlieren ihren +10-%-Bonus, es lohnt sich also erst, wenn du deutlich mehr Steine hast als nötig.";
     const btn = $("elixirBtn");
-    btn.disabled = gain < 1;
-    btn.textContent = gain < 1 ? "Elixier brauen (" + state.stones + " / " + ELIXIR_COST + " 🔴)" : "Elixier brauen (+" + gain + " ⚱️ für " + gain * ELIXIR_COST + " 🔴)";
+    btn.disabled = state.stones < cost;
+    btn.textContent = "Elixier Nr. " + (state.elixirs + 1) + " brauen (" + state.stones + " / " + cost + " 🔴)";
   }
 
   function brewElixir() {
-    const gain = Math.floor(state.stones / ELIXIR_COST);
-    if (gain < 1) return;
-    if (!confirm("Elixier des Lebens brauen?\n\n" + gain * ELIXIR_COST + " Steine werden zu " + gain + " Elixier(en) verschmolzen. Essenz, Gehilfen und Forschung werden zurückgesetzt.")) return;
-    state.stones -= gain * ELIXIR_COST;
-    state.elixirs += gain;
+    const cost = elixirCost();
+    if (state.stones < cost) return;
+    if (!confirm("Elixier des Lebens brauen?\n\n" + cost + " Steine werden verschmolzen. Essenz, Gehilfen und Forschung werden zurückgesetzt.")) return;
+    state.stones -= cost;
+    state.elixirs += 1;
     resetRun();
     save();
     Sound.chime();
-    toast("⚱️ Elixier des Lebens gebraut! Produktion ×" + Math.pow(ELIXIR_PROD, state.elixirs).toFixed(2).replace(".", ","));
+    toast("⚱️ Elixier des Lebens gebraut! Jetzt +" + Math.round(ELIXIR_PROD * state.elixirs * 100) + " % Produktion.");
     renderAll();
     cloudSave();
     pushScore();
@@ -949,7 +964,7 @@
     try {
       if (!forceCloud) {
         const cloud = await LB.loadSave();
-        if (cloud && (cloud.totalEarned || 0) > state.totalEarned) {
+        if (inSeason(cloud) && (cloud.totalEarned || 0) > state.totalEarned) {
           const name = state.name;
           state = normalize(cloud);
           state.name = name;
@@ -1170,17 +1185,15 @@
     saveKey = SAVE_KEY + "-" + user.uid;
     let cloud = null;
     try { cloud = await LB.loadSave(); } catch (e) { console.warn("Cloud-Spielstand nicht lesbar:", e); }
-    const local = readLocal(saveKey);
+    let local = readLocal(saveKey);
+    // Spielstände aus einer früheren Saison zählen nicht mehr
+    const hadOld = (cloud && !inSeason(cloud)) || (local && !inSeason(local));
+    if (!inSeason(cloud)) cloud = null;
+    if (!inSeason(local)) local = null;
     let chosen = null;
     if (cloud && local) chosen = (local.totalEarned || 0) > (cloud.totalEarned || 0) ? local : cloud;
     else chosen = cloud || local;
-    if (!chosen) {
-      chosen = readLocal(SAVE_KEY);
-      if (chosen) {
-        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* egal */ }
-        toast("Dein bisheriger Fortschritt aus diesem Browser wurde in dein Konto übernommen.");
-      }
-    }
+    if (!chosen && hadOld) forceCloud = true; // alten Cloud-Stand durch den neuen ersetzen dürfen
     state = normalize(chosen);
     state.name = user.name;
     upKey = "";
@@ -1189,6 +1202,7 @@
     lastTick = Date.now();
     renderAll();
     toast("Willkommen, " + user.name + "!");
+    if (!chosen && hadOld) toast("🌅 Saison " + SEASON + " hat begonnen! Alle starten neu, viel Glück!");
     startLoop();
     lbReady = true;
     await cloudSave();
@@ -1263,6 +1277,7 @@
       try {
         const data = JSON.parse(decodeURIComponent(escape(atob($("saveText").value.trim()))));
         if (typeof data !== "object" || data === null || typeof data.essence !== "number") throw new Error("ungültig");
+        if (!inSeason(data)) { toast("Dieser Spielstand stammt aus einer früheren Saison und kann nicht mehr geladen werden."); return; }
         const name = state.name;
         state = normalize(data);
         state.name = name;
@@ -1388,7 +1403,8 @@
 
     if (!LB || !LB.isConfigured()) {
       saveKey = SAVE_KEY;
-      state = normalize(readLocal(SAVE_KEY));
+      const old = readLocal(SAVE_KEY);
+      state = normalize(inSeason(old) ? old : null);
       state.name = state.name || "Alchemist";
       $("logoutBtn").hidden = true;
       $("lbRefresh").style.display = "none";

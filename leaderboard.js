@@ -16,6 +16,10 @@
     (n) => "https://www.gstatic.com/firebasejs/" + VERSION + "/firebase-" + n + "-compat.js"
   );
   const NAME_DOMAIN = "alchemie-werkstatt.web.app"; // muss zu firestore.rules passen
+  // Saison: Jede Saison hat ihre eigene Bestenliste. Muss zu game.js und firestore.rules passen.
+  const SEASON = 2;
+  const LB_COL = "leaderboard_s" + SEASON;
+  const WEEK_COL = "weeks_s" + SEASON;
   const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
 
   let auth = null;
@@ -108,6 +112,7 @@
       data: json,
       total: Math.floor(total),
       reset: !!reset,
+      season: SEASON,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
   }
@@ -122,24 +127,24 @@
 
   // entry: { name, score, stones, ach, fav, trans, elixirs, playTime }
   async function submit(entry) {
-    await db.collection("leaderboard").doc(auth.currentUser.uid).set(Object.assign({}, entry, {
+    await db.collection(LB_COL).doc(auth.currentUser.uid).set(Object.assign({}, entry, {
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     }));
   }
 
   async function top(n) {
-    const snap = await db.collection("leaderboard").orderBy("score", "desc").limit(n).get();
+    const snap = await db.collection(LB_COL).orderBy("score", "desc").limit(n).get();
     return snap.docs.map(row);
   }
 
   async function profile(uid) {
-    const snap = await db.collection("leaderboard").doc(uid).get();
+    const snap = await db.collection(LB_COL).doc(uid).get();
     return snap.exists ? row(snap) : null;
   }
 
-  // ---------- Wochen-Rangliste: weeks/<2026-W49>/scores/<uid> ----------
+  // ---------- Wochen-Rangliste: weeks_s2/<2026-W49>/scores/<uid> ----------
   async function submitWeek(week, name, score) {
-    await db.collection("weeks").doc(week).collection("scores").doc(auth.currentUser.uid).set({
+    await db.collection(WEEK_COL).doc(week).collection("scores").doc(auth.currentUser.uid).set({
       name: name,
       score: score,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -147,7 +152,7 @@
   }
 
   async function topWeek(week, n) {
-    const snap = await db.collection("weeks").doc(week).collection("scores").orderBy("score", "desc").limit(n).get();
+    const snap = await db.collection(WEEK_COL).doc(week).collection("scores").orderBy("score", "desc").limit(n).get();
     return snap.docs.map(row);
   }
 
