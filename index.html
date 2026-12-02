@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Alchemisten-Werkstatt</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚗️</text></svg>">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="top">
@@ -25,10 +25,11 @@
         </button>
       </div>
       <div class="clickval">+<span id="clickValue">1</span> pro Klick</div>
+      <div id="buffs" class="buffs" aria-live="polite"></div>
 
       <div class="card stats">
         <div><span>Gesamt gebraut</span><b id="statTotal">0</b></div>
-        <div><span>Steine der Weisen</span><b id="statStones">0</b></div>
+        <div><span>Steine der Weisen (unverbraucht)</span><b id="statStones">0</b></div>
         <div><span>Produktionsbonus</span><b id="statMult">×1</b></div>
         <div><span>Klicks</span><b id="statClicks">0</b></div>
       </div>
@@ -55,8 +56,11 @@
       <nav class="tabs">
         <button data-tab="werkstatt" class="active">Werkstatt</button>
         <button data-tab="forschung">Forschung<span class="dot" id="upDot"></span></button>
+        <button data-tab="labor">Labor<span class="dot" id="labDot"></span></button>
+        <button data-tab="steine">Steine</button>
         <button data-tab="bestenliste">Bestenliste</button>
         <button data-tab="erfolge">Erfolge</button>
+        <button data-tab="statistik">Statistik</button>
         <button data-tab="optionen" aria-label="Optionen">⚙️</button>
       </nav>
 
@@ -76,12 +80,39 @@
         <p id="upEmpty" class="muted">Noch keine Forschung verfügbar. Braue weiter und stelle Gehilfen ein!</p>
       </div>
 
+      <div id="tab-labor" class="tab">
+        <p class="muted small">Deine Gehilfen sammeln nebenbei Zutaten. Daraus braust du Tränke mit befristeten Effekten.</p>
+        <div id="ingList" class="inglist"></div>
+        <div id="potionList" class="uplist"></div>
+      </div>
+
+      <div id="tab-steine" class="tab">
+        <div class="card">
+          <h3>🔴 Steine-Shop</h3>
+          <p class="muted small">
+            Unverbrauchte Steine: <b id="shopStones" class="gold-text">0</b> (Produktion <span id="shopBonus">+0 %</span>).
+            Jeder unverbrauchte Stein gibt +10 % Produktion. Wenn du Steine für eine Fähigkeit ausgibst, fällt ihr Bonus weg, die Fähigkeit behältst du aber für immer.
+          </p>
+        </div>
+        <div id="perkList" class="uplist"></div>
+        <div class="card elixir">
+          <h3>⚱️ Elixier des Lebens</h3>
+          <p id="elixirText" class="muted small"></p>
+          <button id="elixirBtn" class="btn gold" disabled>Elixier brauen</button>
+        </div>
+      </div>
+
       <div id="tab-bestenliste" class="tab">
+        <div class="lbmode">
+          <button data-lb="all" class="active">Allzeit</button>
+          <button data-lb="week">Diese Woche</button>
+        </div>
         <div class="lbhead">
           <span id="lbStatus" class="muted"></span>
           <button id="lbRefresh" class="btn small">↻ Aktualisieren</button>
         </div>
-        <p class="muted small">Gewertet wird die gesamte jemals gebraute Essenz.</p>
+        <p id="lbHint" class="muted small">Gewertet wird die gesamte jemals gebraute Essenz.</p>
+        <p class="muted small">🟢 = spielt gerade. Tippe auf einen Namen, um das Profil zu sehen.</p>
         <ol id="lbList" class="lblist"></ol>
       </div>
 
@@ -90,7 +121,21 @@
         <div id="achList" class="achgrid"></div>
       </div>
 
+      <div id="tab-statistik" class="tab">
+        <div id="statGrid" class="statgrid"></div>
+        <div class="card">
+          <h3>Essenz pro Sekunde im Verlauf</h3>
+          <div id="epsChart" class="chart"></div>
+        </div>
+      </div>
+
       <div id="tab-optionen" class="tab">
+        <div class="card">
+          <h3>Ton</h3>
+          <label class="switch"><input type="checkbox" id="sfxToggle"> Geräusche (Klicken, Kaufen, Erfolge)</label>
+          <label class="switch"><input type="checkbox" id="musicToggle"> Hintergrundmusik</label>
+          <label class="switch"><input type="checkbox" id="phialToggle"> Klang, wenn eine goldene Phiole erscheint</label>
+        </div>
         <div class="card">
           <h3>Konto</h3>
           <p class="muted small">Angemeldet als <b id="accountName" class="gold-text"></b>. Dein Spielstand wird jede Minute online gespeichert. So kannst du auf jedem Gerät weiterspielen, wenn du dich mit deinem Namen und Passwort anmeldest.</p>
@@ -115,6 +160,15 @@
   </main>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <button id="phial" class="phial" hidden aria-label="Goldene Phiole fangen">🧪</button>
+
+  <dialog id="profileDialog">
+    <h2 id="profName"></h2>
+    <p id="profOnline" class="muted small"></p>
+    <div id="profStats" class="statgrid"></div>
+    <button class="btn" id="profClose" type="button">Schliessen</button>
+  </dialog>
 
   <dialog id="authDialog">
     <form id="authForm" novalidate>
@@ -142,9 +196,9 @@
     </form>
   </dialog>
 
-  <!-- ?v=2: bei jeder neuen Version hochzählen, damit Browser nicht alte Dateien verwenden -->
-  <script src="config.js?v=5"></script>
-  <script src="leaderboard.js?v=5"></script>
-  <script src="game.js?v=5"></script>
+  <!-- ?v=…: bei jeder neuen Version hochzählen, damit Browser nicht alte Dateien verwenden -->
+  <script src="config.js?v=6"></script>
+  <script src="leaderboard.js?v=6"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>

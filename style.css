@@ -202,6 +202,70 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; resi
 .ach .name { font-weight: 600; }
 .ach .desc { font-size: 12px; color: var(--muted); }
 
+/* ---------- Aktive Effekte ---------- */
+.buffs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 0; }
+.buff {
+  font-size: 12px; padding: 3px 8px; border-radius: 999px;
+  background: #3a2c1a; border: 1px solid var(--gold); color: var(--gold); font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Labor ---------- */
+.inglist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.ing { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; text-align: center; }
+.ing-icon { font-size: 26px; }
+.ing-name { font-size: 12px; color: var(--muted); }
+.ing-count { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ing-rate { font-size: 12px; color: var(--green); }
+.potion .cost { white-space: pre; }
+
+/* ---------- Steine-Shop ---------- */
+.perk.owned { border-color: var(--green); opacity: 1; }
+.perk.owned .cost { color: var(--green); }
+.elixir { margin-top: 12px; border-color: #6b4fa8; }
+
+/* ---------- Bestenliste ---------- */
+.lbmode { display: flex; gap: 6px; margin-bottom: 10px; }
+.lbmode button { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.lbmode button.active { border-color: var(--gold); color: var(--gold); }
+.lbperson { background: none; border: none; text-align: left; padding: 0; min-width: 0; }
+.lbperson:hover .lbname { text-decoration: underline dotted; }
+.dot-online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #55486e; margin-right: 6px; vertical-align: middle; }
+.dot-online.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+/* ---------- Statistik ---------- */
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.stat-label { font-size: 12px; color: var(--muted); }
+.stat-value { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chart-svg { width: 100%; height: auto; display: block; }
+.chart-line { fill: none; stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chart-area { fill: rgba(242, 193, 78, .12); stroke: none; }
+.chart-legend { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ---------- Optionen ---------- */
+.switch { display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--gold); }
+
+/* ---------- Goldene Phiole ---------- */
+.phial {
+  position: fixed; z-index: 20; font-size: 44px; line-height: 1; padding: 10px;
+  background: radial-gradient(circle, rgba(242,193,78,.55) 0%, rgba(242,193,78,0) 70%);
+  border: none; border-radius: 50%; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 10px var(--gold)) sepia(1) saturate(4) hue-rotate(5deg);
+  animation: phialFloat 2s ease-in-out infinite;
+}
+.phial[hidden] { display: none; }
+@keyframes phialFloat {
+  0%, 100% { margin-top: 0; transform: translate(-50%, -50%) rotate(-8deg); }
+  50% { margin-top: -14px; transform: translate(-50%, -50%) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phial, .cauldron { animation: none; }
+}
+
+/* ---------- Erfolge (versteckt) ---------- */
+.ach.secret { border-style: dashed; }
+
 /* ---------- Toasts ---------- */
 .toasts { position: fixed; bottom: 16px; right: 16px; left: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; z-index: 10; }
 .toast {

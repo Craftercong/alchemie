@@ -113,25 +113,50 @@
   }
 
   // ---------- Bestenliste ----------
-  async function submit(name, score, stones) {
-    await db.collection("leaderboard").doc(auth.currentUser.uid).set({
-      name: name,
-      score: score,
-      stones: stones,
+  // Zeitstempel als Millisekunden zurückgeben (für den "online"-Punkt)
+  function row(d) {
+    const data = d.data();
+    const ts = data.updatedAt && data.updatedAt.toMillis ? data.updatedAt.toMillis() : null;
+    return Object.assign({ id: d.id }, data, { updatedAt: ts });
+  }
+
+  // entry: { name, score, stones, ach, fav, trans, elixirs, playTime }
+  async function submit(entry) {
+    await db.collection("leaderboard").doc(auth.currentUser.uid).set(Object.assign({}, entry, {
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    });
+    }));
   }
 
   async function top(n) {
     const snap = await db.collection("leaderboard").orderBy("score", "desc").limit(n).get();
-    return snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    return snap.docs.map(row);
+  }
+
+  async function profile(uid) {
+    const snap = await db.collection("leaderboard").doc(uid).get();
+    return snap.exists ? row(snap) : null;
+  }
+
+  // ---------- Wochen-Rangliste: weeks/<2026-W49>/scores/<uid> ----------
+  async function submitWeek(week, name, score) {
+    await db.collection("weeks").doc(week).collection("scores").doc(auth.currentUser.uid).set({
+      name: name,
+      score: score,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+
+  async function topWeek(week, n) {
+    const snap = await db.collection("weeks").doc(week).collection("scores").orderBy("score", "desc").limit(n).get();
+    return snap.docs.map(row);
   }
 
   window.Leaderboard = {
     isConfigured: () => !!window.FIREBASE_CONFIG,
     init, register, login, logout,
     loadSave, storeSave,
-    submit, top,
+    submit, top, profile,
+    submitWeek, topWeek,
     myId: () => (auth && auth.currentUser ? auth.currentUser.uid : null),
   };
 })();

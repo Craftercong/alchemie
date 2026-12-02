@@ -6,45 +6,39 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- Bestenliste ----------
+    // ---------- Bestenliste (Allzeit) und Profile ----------
     match /leaderboard/{userId} {
-      // Jeder darf die Bestenliste lesen
       allow read: if true;
-
       // Nur den eigenen Eintrag anlegen, und nur mit dem Namen des eigenen Kontos
       allow create: if isOwner(userId) && isValidEntry() && nameMatchesAccount();
-
       // Name bleibt immer gleich, Punkte können nur steigen
       allow update: if isOwner(userId) && isValidEntry()
                     && request.resource.data.name == resource.data.name
                     && request.resource.data.score >= resource.data.score;
+      allow delete: if false;
+    }
 
-      // Löschen nur über die Firebase-Konsole
+    // ---------- Wochen-Rangliste: weeks/<2026-W49>/scores/<uid> ----------
+    match /weeks/{week}/scores/{userId} {
+      allow read: if true;
+      allow create: if isOwner(userId) && week.matches('^[0-9]{4}-W[0-9]{2}$')
+                    && isValidWeek() && nameMatchesAccount();
+      allow update: if isOwner(userId) && isValidWeek()
+                    && request.resource.data.name == resource.data.name
+                    && request.resource.data.score >= resource.data.score;
       allow delete: if false;
     }
 
     // ---------- Spielstände ----------
     match /saves/{userId} {
-      // Jeder sieht und speichert nur seinen eigenen Spielstand
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && isValidSave();
-      // Ein Stand darf nur durch einen gleich grossen oder grösseren ersetzt werden,
-      // ausser der Spieler setzt bewusst zurück oder importiert (reset == true).
-      // So kann ein alter, offener Tab keinen neueren Stand überschreiben.
+      // Nur gleich grosser oder grösserer Stand, ausser bewusstes Zurücksetzen/Importieren
       allow update: if isOwner(userId) && isValidSave()
         && (request.resource.data.reset == true
             || !('total' in resource.data)
             || request.resource.data.total >= resource.data.total);
       allow delete: if false;
-    }
-
-    function isValidSave() {
-      let d = request.resource.data;
-      return d.keys().hasOnly(['data', 'total', 'reset', 'updatedAt'])
-        && d.data is string && d.data.size() < 200000
-        && d.total is number && d.total >= 0
-        && d.reset is bool
-        && d.updatedAt == request.time;
     }
 
     function isOwner(userId) {
@@ -58,10 +52,32 @@ service cloud.firestore {
 
     function isValidEntry() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['name', 'score', 'stones', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'score', 'stones', 'ach', 'fav', 'trans', 'elixirs', 'playTime', 'updatedAt'])
         && d.name is string && d.name.size() >= 3 && d.name.size() <= 16
         && d.score is number && d.score >= 0
         && d.stones is number && d.stones >= 0
+        && d.ach is number && d.ach >= 0
+        && d.fav is string && d.fav.size() <= 20
+        && d.trans is number && d.trans >= 0
+        && d.elixirs is number && d.elixirs >= 0
+        && d.playTime is number && d.playTime >= 0
+        && d.updatedAt == request.time;
+    }
+
+    function isValidWeek() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'score', 'updatedAt'])
+        && d.name is string && d.name.size() >= 3 && d.name.size() <= 16
+        && d.score is number && d.score >= 0
+        && d.updatedAt == request.time;
+    }
+
+    function isValidSave() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['data', 'total', 'reset', 'updatedAt'])
+        && d.data is string && d.data.size() < 200000
+        && d.total is number && d.total >= 0
+        && d.reset is bool
         && d.updatedAt == request.time;
     }
   }
