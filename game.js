@@ -28,18 +28,19 @@
     { id: "schuppe",   name: "Drachenschuppe", icon: "🐉" },
   ];
 
-  // ing: Zutaten pro Sekunde und Stück
+  // ing: Zutaten pro Sekunde. Die Menge wächst nur mit der Wurzel der Anzahl
+  // (4× so viele Gehilfen = 2× so viele Zutaten), damit Tränke selten bleiben.
   const GENERATORS = [
-    { id: "kraeuter", name: "Kräutersammlerin",  icon: "🌿", cost: 15,     eps: 0.1,    ing: { mondkraut: 0.01 },                desc: "Sammelt Mondkraut am Waldrand." },
-    { id: "lehrling", name: "Lehrling",          icon: "🧑‍🎓", cost: 100,    eps: 1,      ing: { mondkraut: 0.02 },                desc: "Rührt eifrig, verschüttet aber die Hälfte." },
-    { id: "kessel",   name: "Kupferkessel",      icon: "🫖", cost: 1100,   eps: 8,      ing: { kristall: 0.01 },                 desc: "Blubbert Tag und Nacht vor sich hin." },
-    { id: "destille", name: "Destillierturm",    icon: "⚗️", cost: 12000,  eps: 47,     ing: { kristall: 0.02 },                 desc: "Trennt das Wesentliche vom Rest." },
-    { id: "golem",    name: "Lehmgolem",         icon: "🗿", cost: 130000, eps: 260,    ing: { schuppe: 0.005 },                 desc: "Wird nie müde und beschwert sich nie." },
-    { id: "observ",   name: "Mondobservatorium", icon: "🔭", cost: 1.4e6,  eps: 1400,   ing: { kristall: 0.05 },                 desc: "Braut nur bei Vollmond – also immer." },
-    { id: "schmiede", name: "Kristallschmiede",  icon: "💎", cost: 2e7,    eps: 7800,   ing: { kristall: 0.1, schuppe: 0.01 },   desc: "Bindet Essenz in funkelnde Kristalle." },
-    { id: "portal",   name: "Sternenportal",     icon: "🌀", cost: 3.3e8,  eps: 44000,  ing: { schuppe: 0.03 },                  desc: "Holt Essenz aus fremden Welten." },
-    { id: "zeit",     name: "Zeitkessel",        icon: "⏳", cost: 5.1e9,  eps: 260000, ing: { schuppe: 0.05 },                  desc: "Braut den Trank von morgen schon heute." },
-    { id: "baum",     name: "Weltenbaum",        icon: "🌳", cost: 7.5e10, eps: 1.6e6,  ing: { mondkraut: 1, schuppe: 0.1 },     desc: "Seine Wurzeln reichen durch alle Zeiten." },
+    { id: "kraeuter", name: "Kräutersammlerin",  icon: "🌿", cost: 15,     eps: 0.1,    ing: { mondkraut: 0.0005 },                 desc: "Sammelt Mondkraut am Waldrand." },
+    { id: "lehrling", name: "Lehrling",          icon: "🧑‍🎓", cost: 100,    eps: 1,      ing: { mondkraut: 0.001 },                  desc: "Rührt eifrig, verschüttet aber die Hälfte." },
+    { id: "kessel",   name: "Kupferkessel",      icon: "🫖", cost: 1100,   eps: 8,      ing: { kristall: 0.0004 },                  desc: "Blubbert Tag und Nacht vor sich hin." },
+    { id: "destille", name: "Destillierturm",    icon: "⚗️", cost: 12000,  eps: 47,     ing: { kristall: 0.0006 },                  desc: "Trennt das Wesentliche vom Rest." },
+    { id: "golem",    name: "Lehmgolem",         icon: "🗿", cost: 130000, eps: 260,    ing: { schuppe: 0.0003 },                   desc: "Wird nie müde und beschwert sich nie." },
+    { id: "observ",   name: "Mondobservatorium", icon: "🔭", cost: 1.4e6,  eps: 1400,   ing: { kristall: 0.0006 },                  desc: "Braut nur bei Vollmond – also immer." },
+    { id: "schmiede", name: "Kristallschmiede",  icon: "💎", cost: 2e7,    eps: 7800,   ing: { kristall: 0.0008, schuppe: 0.0003 }, desc: "Bindet Essenz in funkelnde Kristalle." },
+    { id: "portal",   name: "Sternenportal",     icon: "🌀", cost: 3.3e8,  eps: 44000,  ing: { schuppe: 0.0005 },                   desc: "Holt Essenz aus fremden Welten." },
+    { id: "zeit",     name: "Zeitkessel",        icon: "⏳", cost: 5.1e9,  eps: 260000, ing: { schuppe: 0.0008 },                   desc: "Braut den Trank von morgen schon heute." },
+    { id: "baum",     name: "Weltenbaum",        icon: "🌳", cost: 7.5e10, eps: 1.6e6,  ing: { mondkraut: 0.0015, schuppe: 0.001 }, desc: "Seine Wurzeln reichen durch alle Zeiten." },
   ];
   const GEN_BY_ID = Object.fromEntries(GENERATORS.map((g) => [g.id, g]));
 
@@ -89,13 +90,13 @@
   const POTIONS = [
     { id: "eile",      name: "Trank der Eile",          icon: "🧪", cost: { mondkraut: 20 },
       desc: "Produktion ×2 für 5 Minuten.", buff: { type: "prod", mult: 2, dur: 300 } },
-    { id: "staerke",   name: "Trank der Stärke",        icon: "💪", cost: { mondkraut: 15, kristall: 5 },
+    { id: "staerke",   name: "Trank der Stärke",        icon: "💪", cost: { mondkraut: 15, kristall: 8 },
       desc: "Klicks ×5 für 5 Minuten.", buff: { type: "click", mult: 5, dur: 300 } },
-    { id: "glueck",    name: "Glückstrank",             icon: "🍀", cost: { kristall: 10, schuppe: 2 },
+    { id: "glueck",    name: "Glückstrank",             icon: "🍀", cost: { kristall: 15, schuppe: 4 },
       desc: "Goldene Phiolen erscheinen 3× so oft, 10 Minuten lang.", buff: { type: "phial", mult: 3, dur: 600 } },
-    { id: "wohlstand", name: "Elixier des Wohlstands",  icon: "💰", cost: { kristall: 20, schuppe: 5 },
+    { id: "wohlstand", name: "Elixier des Wohlstands",  icon: "💰", cost: { kristall: 30, schuppe: 10 },
       desc: "Bringt sofort so viel Essenz wie 30 Minuten Produktion.", instant: 1800 },
-    { id: "weisheit",  name: "Trank der Weisheit",      icon: "🔮", cost: { mondkraut: 50, kristall: 25, schuppe: 10 },
+    { id: "weisheit",  name: "Trank der Weisheit",      icon: "🔮", cost: { mondkraut: 60, kristall: 40, schuppe: 15 },
       desc: "Produktion ×3 für 10 Minuten.", buff: { type: "prod", mult: 3, dur: 600 } },
   ];
 
@@ -283,7 +284,7 @@
     const r = {};
     const mult = hasPerk("beutel") ? 2 : 1;
     GENERATORS.forEach((g) => {
-      Object.entries(g.ing).forEach(([k, v]) => { r[k] = (r[k] || 0) + v * owned(g.id) * mult; });
+      Object.entries(g.ing).forEach(([k, v]) => { r[k] = (r[k] || 0) + v * Math.sqrt(owned(g.id)) * mult; });
     });
     return r;
   }
@@ -617,7 +618,7 @@
       const c = el("div", "ing");
       c.append(el("div", "ing-icon", i.icon), el("div", "ing-name", i.name),
         el("div", "ing-count", fmt(Math.floor(state.ing[i.id] || 0))),
-        el("div", "ing-rate", "+" + fmt(rates[i.id] || 0) + "/s"));
+        el("div", "ing-rate", "+" + fmt((rates[i.id] || 0) * 3600) + " pro Std."));
       ingBox.appendChild(c);
     });
     let any = false;
