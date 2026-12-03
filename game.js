@@ -651,8 +651,14 @@
     return Object.entries(p.cost).every(([k, v]) => (state.ing[k] || 0) >= v);
   }
 
+  // Läuft derselbe Effekt schon, wird die neue Dauer an die Restzeit angehängt (stapeln).
+  // Gibt die gesamte verbleibende Dauer in Sekunden zurück.
   function addBuff(id, b, durSec) {
-    state.buffs[id] = { type: b.type, mult: b.mult, ends: Date.now() + durSec * 1000, name: b.name, icon: b.icon };
+    const now = Date.now();
+    const old = state.buffs[id];
+    const start = old && old.ends > now ? old.ends : now;
+    state.buffs[id] = { type: b.type, mult: b.mult, ends: start + durSec * 1000, name: b.name, icon: b.icon };
+    return (state.buffs[id].ends - now) / 1000;
   }
 
   function brew(p) {
@@ -664,8 +670,10 @@
       earn(gain);
       toast(p.icon + " " + p.name + ": +" + fmt(gain) + " Essenz!");
     } else {
-      addBuff("trank-" + p.id, { type: p.buff.type, mult: p.buff.mult, name: p.name, icon: p.icon }, p.buff.dur);
-      toast(p.icon + " " + p.name + " wirkt jetzt (" + fmtTime(p.buff.dur) + ")");
+      const total = addBuff("trank-" + p.id, { type: p.buff.type, mult: p.buff.mult, name: p.name, icon: p.icon }, p.buff.dur);
+      toast(total > p.buff.dur + 1
+        ? p.icon + " " + p.name + " verlängert: noch " + fmtTime(total)
+        : p.icon + " " + p.name + " wirkt jetzt (" + fmtTime(p.buff.dur) + ")");
     }
     Sound.potion();
     renderAll();
