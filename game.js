@@ -810,8 +810,11 @@
   function renderPrestige() {
     const gain = stonesOnReset();
     const btn = $("prestigeBtn");
-    const need = essenceForStones(gain + 1);
-    const have = state.runEarned;
+    // Die Leiste zählt nur die Strecke vom letzten erreichten Stein bis zum nächsten,
+    // startet also nach jedem Stein wieder bei 0 %.
+    const from = gain > 0 ? essenceForStones(gain) : 0;
+    const need = essenceForStones(gain + 1) - from;
+    const have = Math.max(0, state.runEarned - from);
     const pct = Math.min(100, (have / need) * 100);
     $("stoneNextLabel").textContent = gain === 0 ? "Nächster Stein der Weisen" : "Nächster Stein: +" + (gain + 1) + " statt +" + gain;
     $("stonePct").textContent = Math.floor(pct) + " %";
@@ -822,7 +825,7 @@
 
     if (gain < 1) {
       $("prestigeText").textContent =
-        "Die Leiste zählt die Essenz seit deiner letzten Transmutation. Ist sie voll, kannst du deine Werkstatt in einen Stein der Weisen verwandeln.";
+        "Die Leiste zählt die Essenz bis zum nächsten Stein und beginnt nach jedem Stein wieder bei 0 %. Ist sie voll, kannst du deine Werkstatt in einen Stein der Weisen verwandeln.";
       btn.disabled = true;
       btn.textContent = "Transmutieren";
     } else {
